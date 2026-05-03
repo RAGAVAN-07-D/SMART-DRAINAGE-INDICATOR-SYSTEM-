@@ -1,0 +1,109 @@
+ALP CODE :
+MOV AL, 00H        ; Initialize register
+
+START:
+IN AL, 01H         ; Read sensor input from port 01H
+
+CMP AL, 50H        ; Compare with threshold value (overflow level)
+JZ OVERFLOW        ; If equal → overflow detected
+JA NORMAL          ; If above → normal condition
+
+OVERFLOW:
+MOV DX, 20H        ; Output port
+MOV AL, 01H        ; Turn ON LED (overflow)
+OUT DX, AL         ; Send signal to output port
+
+; Alert message (simulation purpose)
+; In real system, this represents alert generation
+
+JMP START          ; Repeat loop
+
+NORMAL:
+MOV DX, 20H        ; Output port
+MOV AL, 00H        ; Turn OFF LED
+OUT DX, AL
+
+JMP START          ; Repeat loop
+
+ARDUINO CODE:
+
+#include <LiquidCrystal_I2C.h>
+#include <Wire.h>
+
+// I2C LCD (address 0x27 or 0x3F)
+LiquidCrystal_I2C lcd(0x27, 16, 2);
+
+// Ultrasonic pins
+#define trigPin 5
+#define echoPin 18
+
+// LED pin
+#define ledPin 2
+
+long duration;
+int distance;
+
+bool alertSent = false;
+
+void setup() {
+  pinMode(trigPin, OUTPUT);
+  pinMode(echoPin, INPUT);
+  pinMode(ledPin, OUTPUT);
+
+  Serial.begin(115200);
+
+  // LCD setup
+  lcd.init();
+  lcd.backlight();
+
+  lcd.setCursor(0, 0);
+  lcd.print("Drainage System");
+  delay(2000);
+  lcd.clear();
+}
+
+void loop() {
+
+  // Trigger ultrasonic
+  digitalWrite(trigPin, LOW);
+  delayMicroseconds(2);
+
+  digitalWrite(trigPin, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(trigPin, LOW);
+
+  // Read distance
+  duration = pulseIn(echoPin, HIGH);
+  distance = duration * 0.034 / 2;
+
+  // Display on LCD
+  lcd.setCursor(0, 0);
+  lcd.print("Distance:");
+  lcd.print(distance);
+  lcd.print("cm   ");
+
+  // Overflow condition
+  if (distance < 120) {
+    digitalWrite(ledPin, HIGH);
+
+    lcd.setCursor(0, 1);
+    lcd.print("OVERFLOW ALERT ");
+
+    // Send alert once
+    if (!alertSent) {
+      Serial.println("🚨 Drainage Overflow Detected!");
+      Serial.println("Location: https://www.google.com/maps?q=13.0827,80.2707");
+      alertSent = true;
+    }
+
+  } else {
+    digitalWrite(ledPin, LOW);
+
+    lcd.setCursor(0, 1);
+    lcd.print("Normal Condition ");
+
+    alertSent = false;
+  }
+
+  delay(1000);
+}
